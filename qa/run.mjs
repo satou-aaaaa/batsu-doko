@@ -220,13 +220,27 @@ if (browser) try {
       const diff = new Set(Array.from({ length: 30 }, (_, i) => snap(i + 1))).size;
       let bad = [];
       for (let d = 1; d <= 300; d++) { const A = dailyArt(d); start(A, { kind: "daily", day: d }); const top = Math.max(...ORDER.map((t) => TYPES[t].lv));
-        if (ORDER.length !== A.ads || new Set(ORDER).size !== ORDER.length || top !== A.lv || ORDER.some((t) => TYPES[t].lv > A.lv)) bad.push(d); }
+        const want = A.lv === 1 && d >= UP_DAY ? 2 : A.lv; // ★1の記事の今日の1本は、#37 から最後の1枚が★2
+        if (ORDER.length !== A.ads || new Set(ORDER).size !== ORDER.length || top !== want || ORDER.some((t) => TYPES[t].lv > want)) bad.push(d); }
       const rot = [1, 2, 3, 4, 5, 6].map((d) => dailyArt(d).id).join();
       menu(); return { same, diff, bad, rot };
     });
     check("今日の1本は、同じ日なら100回作っても同じ広告の並び・置き場所", det.same);
     check("今日の1本は、日がちがえば並びが変わる（30日で25通り以上）", det.diff >= 25, det.diff);
     check("今日の1本を300日ぶん作っても、どの日も枚数・重なりなし・難しさが正しい", det.bad.length === 0, det.bad.slice(0, 5));
+    // おもしろさの見直し 2026-12-07：★1だけの記事の今日の1本は、最後の1枚を★2にする（#37 から。前の日は同じ並び）
+    const up = await p.evaluate(() => {
+      const r = { past: true, last: true, kinds: new Set(), kindsOld: new Set() };
+      for (let d = 1; d < UP_DAY; d++) { if (dailyArt(d).lv !== 1) continue; start(dailyArt(d), dailyMode(d)); const o = ORDER.join(); A = dailyArt(d); MODE = dailyMode(d); R = seeded(d); if (pickOrder(cfg()).join() !== o) r.past = false; }
+      let n = 0;
+      for (let d = UP_DAY; n < 10; d++) { const m = dailyMode(d); if (dailyArt(d).lv !== 1 || m.hard) continue; n++; start(dailyArt(d), m);
+        const lv = ORDER.map((t) => TYPES[t].lv); if (lv.filter((x) => x === 2).length !== 1 || lv[lv.length - 1] !== 2) r.last = false; ORDER.forEach((t) => r.kinds.add(t));
+        A = dailyArt(d); MODE = m; R = seeded(d); pickOrder(cfg()).forEach((t) => r.kindsOld.add(t)); }
+      menu(); return { past: r.past, last: r.last, kinds: r.kinds.size, kindsOld: r.kindsOld.size };
+    });
+    check("★1の記事の今日の1本：#37 より前の日は前と同じ並び", up.past);
+    check("★1の記事の今日の1本：#37 からは最後の1枚だけが★2", up.last);
+    check("★1の記事の今日の1本：10回で出る種類が前より増える", up.kinds > up.kindsOld, `${up.kindsOld}→${up.kinds}`);
     check("今日の1本の記事は日ごとに 1→2→3→4→5→1 と回る", det.rot === "recipe,travel,news,review,money,recipe", det.rot);
     // 連続記録：前の日に読み切っていれば +1、1日あくと 1 から
     const sk = await p.evaluate(() => {
