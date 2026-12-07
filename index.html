@@ -1717,6 +1717,11 @@ const today=()=>Number.isInteger(window.__XDOKO_DAY)?window.__XDOKO_DAY:Math.flo
 const hardDay=d=>(d+1)%7===0;
 const dailyMode=(d,rival)=>({kind:'daily',day:d,hard:hardDay(d),rival:rival||0});
 const dailyArt=d=>ARTICLES[((d-1)%ARTICLES.length+ARTICLES.length)%ARTICLES.length];
+// ★1だけの記事（レシピ）の今日の1本は、最後の1枚を★2にする（#37 = 2026-12-09 から。前の日の並びは変えない）。
+// ★1の7種類から4枚では、5日ごとに同じ種類がくり返し出て、慣れた人には手ごたえが無かった（shared-workflows fun-review.md 2026-12-07）
+const UP_DAY=37;
+function dailyUp(order,mode){if(mode.kind!=='daily'||mode.hard||mode.day<UP_DAY||A.lv!==1)return order;
+  const two=Object.keys(TYPES).filter(t=>TYPES[t].lv===2&&!order.includes(t));const o=order.slice();o[o.length-1]=rnd(two);return o}
 const SITE='https://satou-aaaaa.github.io/batsu-doko/';
 // 感想：押したときに GitHub の感想フォームが開くだけ（ページからは何も送らない）。週1で読んで直す（shared-workflows routines/game-feedback.md）
 const FEEDBACK='https://github.com/satou-aaaaa/batsu-doko/issues/new?template=feedback.yml';
@@ -1964,7 +1969,7 @@ function start(a,mode={kind:'article'}){
   if(mode.kind==='article'&&!okSeed(mode.seed)){const rc=recentOf(a.id), c=mode.hard?hardOf(a):a;let sd=newSeed();for(let k=0;k<40;k++){R=seeded(sd);if(!rc.includes(pickOrder(c).join()))break;sd=newSeed()}mode={...mode,seed:sd}} // 最近遊んだ並びにならない番号を選ぶ（挑戦状の番号はそのまま）
   stop();A=a;MODE=mode;n=0;hints=0;pen=0;used=[];SPL=[];QK=[];
   R=seeded(mode.kind==='daily'?mode.day:mode.seed);
-  ORDER=pickOrder(cfg());if(mode.kind==='article')remember(a.id,ORDER);$('#virus').hidden=true;$('#panel').hidden=true;
+  ORDER=dailyUp(pickOrder(cfg()),mode);if(mode.kind==='article')remember(a.id,ORDER);$('#virus').hidden=true;$('#panel').hidden=true;
   build();page.scrollTop=0;$('#clock').textContent=fmt(0);hud();
   stage.className='';stage.hidden=false;stage.innerHTML='';stage.scrollTop=0;
   const label=mode.kind==='daily'?(mode.late?`${mdOf(mode.day)}の1本（あとから）`:mode.old?`#${mode.day}の1本（記録に残りません）`:`今日の1本 #${mode.day}${mode.hard?' 上級の日':''}`):a.long?'ロング（3本つなぎ）':`記事${ARTICLES.indexOf(a)+1}${mode.hard?' 上級':''}`;
